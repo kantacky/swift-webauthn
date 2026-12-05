@@ -28,6 +28,9 @@ enum COSEKey: Sendable {
     // RSA
     case n
     case e
+
+    // AKP
+    case pub
     // swiftlint:enable identifier_name
 
     var cbor: CBOR {
@@ -47,6 +50,8 @@ enum COSEKey: Sendable {
             value = -1
         case .e:
             value = -2
+        case .pub:
+            value = -1
         }
         if value < 0 {
             return .negativeInt(UInt64(abs(-1 - value)))

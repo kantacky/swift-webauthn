@@ -45,6 +45,10 @@ public enum COSEAlgorithmIdentifier: Int, RawRepresentable, CaseIterable, Codabl
     case algPS384 = -38
     /// AlgPS512 RSASSA-PSS with SHA-512
     case algPS512 = -39
+    /// AlgMLDSA65 ML-DSA-65 (FIPS 204), (draft-ietf-cose-dilithium)
+    case algMLDSA65 = -49
+    /// AlgMLDSA87 ML-DSA-87 (FIPS 204), (draft-ietf-cose-dilithium)
+    case algMLDSA87 = -50
     // /// AlgEdDSA EdDSA
     // case algEdDSA = -8
 
@@ -58,6 +62,28 @@ public enum COSEAlgorithmIdentifier: Int, RawRepresentable, CaseIterable, Codabl
             return SHA512.hash(data: data) == compareHash
         case .algRS1:
             return Insecure.SHA1.hash(data: data) == compareHash
+        case .algMLDSA65, .algMLDSA87:
+            // ML-DSA signs the message directly and has no associated hash function.
+            return false
+        }
+    }
+
+    /// Whether this algorithm can be verified on the current platform.
+    ///
+    /// ML-DSA is provided by CryptoKit on Apple platforms, which requires the 26 releases of each OS.
+    var isAvailable: Bool {
+        switch self {
+        case .algMLDSA65, .algMLDSA87:
+            #if canImport(CryptoKit)
+            if #available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, macCatalyst 26.0, *) {
+                return true
+            }
+            return false
+            #else
+            return true
+            #endif
+        default:
+            return true
         }
     }
 }

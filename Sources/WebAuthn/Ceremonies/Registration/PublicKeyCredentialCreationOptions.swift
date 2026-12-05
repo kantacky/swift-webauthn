@@ -154,7 +154,7 @@ public struct PublicKeyCredentialParameters: Equatable, Codable, Sendable {
 extension Array where Element == PublicKeyCredentialParameters {
     /// A list of `PublicKeyCredentialParameters` Swift WebAuthn currently supports.
     public static var supported: [Element] {
-        COSEAlgorithmIdentifier.allCases.map {
+        COSEAlgorithmIdentifier.allCases.filter(\.isAvailable).map {
             Element.init(type: .publicKey, alg: $0)
         }
     }

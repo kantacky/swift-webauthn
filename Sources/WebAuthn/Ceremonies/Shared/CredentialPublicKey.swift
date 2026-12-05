@@ -31,6 +31,7 @@ enum CredentialPublicKey: Sendable {
     case okp(OKPPublicKey)
     case ec2(EC2PublicKey)
     case rsa(RSAPublicKeyData)
+    case akp(AKPPublicKey)
 
     var key: any PublicKey {
         switch self {
@@ -39,6 +40,8 @@ enum CredentialPublicKey: Sendable {
         case .ec2(let key):
             return key
         case .rsa(let key):
+            return key
+        case .akp(let key):
             return key
         }
     }
@@ -83,6 +86,8 @@ enum CredentialPublicKey: Sendable {
             self = try .ec2(EC2PublicKey(publicKeyObject: publicKeyObject, algorithm: algorithm))
         case .rsaKey:
             self = try .rsa(RSAPublicKeyData(publicKeyObject: publicKeyObject, algorithm: algorithm))
+        case .algorithmKeyPair:
+            self = try .akp(AKPPublicKey(publicKeyObject: publicKeyObject, algorithm: algorithm))
         case .octetKey:
             // self = try .okp(OKPPublicKey(publicKeyObject: publicKeyObject, algorithm: algorithm))
             throw WebAuthnError.unsupported
@@ -242,5 +247,48 @@ struct OKPPublicKey: PublicKey, Sendable {
 
     func verify(signature: some DataProtocol, data: some DataProtocol) throws {
         throw WebAuthnError.unsupported
+    }
+}
+
+/// An Algorithm Key Pair (AKP) public key, used for ML-DSA (FIPS 204) as described in draft-ietf-cose-dilithium.
+struct AKPPublicKey: PublicKey, Sendable {
+    let algorithm: COSEAlgorithmIdentifier
+    /// The public key in the FIPS 204 standard serialization format.
+    let publicKey: [UInt8]
+
+    init(publicKeyObject: CBOR, algorithm: COSEAlgorithmIdentifier) throws(WebAuthnError) {
+        switch algorithm {
+        case .algMLDSA65, .algMLDSA87:
+            break
+        default:
+            throw .unsupportedCOSEAlgorithmForAKPPublicKey
+        }
+        self.algorithm = algorithm
+
+        // Public key is key -1, which CBOR stores as `.negativeInt(0)`.
+        guard let pubRaw = publicKeyObject[COSEKey.pub.cbor],
+            case .byteString(let pubBytes) = pubRaw
+        else {
+            throw .invalidPublicKey
+        }
+        publicKey = pubBytes
+    }
+
+    func verify(signature: some DataProtocol, data: some DataProtocol) throws {
+        #if canImport(CryptoKit)
+        guard #available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, macCatalyst 26.0, *) else {
+            throw WebAuthnError.unsupportedCredentialPublicKeyAlgorithm
+        }
+        #endif
+        let isValid: Bool
+        switch algorithm {
+        case .algMLDSA65:
+            isValid = try MLDSA65.PublicKey(rawRepresentation: publicKey).isValidSignature(signature, for: data)
+        case .algMLDSA87:
+            isValid = try MLDSA87.PublicKey(rawRepresentation: publicKey).isValidSignature(signature, for: data)
+        default:
+            throw WebAuthnError.unsupportedCOSEAlgorithmForAKPPublicKey
+        }
+        guard isValid else { throw WebAuthnError.invalidSignature }
     }
 }

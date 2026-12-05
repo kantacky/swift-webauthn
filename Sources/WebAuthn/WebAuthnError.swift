@@ -65,5 +65,7 @@ public enum WebAuthnError: Error, Hashable, Sendable {
     case invalidModulus
     case invalidExponent
     case unsupportedCOSEAlgorithmForRSAPublicKey
+    case invalidPublicKey
+    case unsupportedCOSEAlgorithmForAKPPublicKey
     case unsupported
 }
